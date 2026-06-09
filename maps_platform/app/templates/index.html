@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Localityz - Location Intelligence Platform</title>
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+
+    {% if not user %}
+    <!-- ================= AUTHENTICATION PORTAL (GUEST MODE) ================= -->
+    <div class="auth-wrapper">
+        <!-- Login Form Panel -->
+        <div id="login-panel" class="auth-container glass-panel">
+            <div class="auth-logo">
+                <i class="fa-solid fa-map-location-dot" style="color: var(--accent-secondary); margin-right: 8px;"></i>Localityz
+            </div>
+            <div class="auth-subtitle">Location Intelligence Portal</div>
+            
+            <form id="login-form">
+                <div class="auth-form-group">
+                    <label for="login-email">Email Address</label>
+                    <input type="email" id="login-email" class="glass-input" placeholder="you@example.com" required>
+                </div>
+                <div class="auth-form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" class="glass-input" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">
+                    Sign In <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                </button>
+            </form>
+            
+            <div class="auth-redirect">
+                New to the platform? <a href="#" onclick="showPanel('register-panel')">Create an account</a>
+            </div>
+        </div>
+
+        <!-- Registration Form Panel -->
+        <div id="register-panel" class="auth-container glass-panel" style="display: none;">
+            <div class="auth-logo">
+                <i class="fa-solid fa-map-location-dot" style="color: var(--accent-secondary); margin-right: 8px;"></i>Localityz
+            </div>
+            <div class="auth-subtitle">Register user account</div>
+            
+            <form id="register-form">
+                <div class="auth-form-group">
+                    <label for="register-name">Full Name</label>
+                    <input type="text" id="register-name" class="glass-input" placeholder="John Doe" required>
+                </div>
+                <div class="auth-form-group">
+                    <label for="register-email">Email Address</label>
+                    <input type="email" id="register-email" class="glass-input" placeholder="you@example.com" required>
+                </div>
+                <div class="auth-form-group">
+                    <label for="register-password">Password</label>
+                    <input type="password" id="register-password" class="glass-input" placeholder="•••••••• (min 6 characters)" required>
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">
+                    Sign Up <i class="fa-solid fa-user-plus"></i>
+                </button>
+            </form>
+            
+            <div class="auth-redirect">
+                Already registered? <a href="#" onclick="showPanel('login-panel')">Sign In</a>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ================= MAPS DASHBOARD PORTAL (USER MODE) ================= -->
+    <div class="dashboard-container">
+        
+        <!-- Header Overlay Control -->
+        <header class="dashboard-header glass-panel">
+            <div class="header-brand">
+                <i class="fa-solid fa-map-location-dot" style="color: var(--accent-secondary);"></i>
+                <span>Localityz Maps</span>
+            </div>
+            <div class="header-user-nav">
+                <div class="user-badge">
+                    <i class="fa-solid fa-user"></i>
+                    <span>{{ user.full_name }}</span>
+                </div>
+                <button id="logout-btn" class="action-btn" title="Sign Out" style="font-size: 1.1rem; color: var(--accent-danger);">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Sidebar Overlay Deck -->
+        <aside class="dashboard-sidebar glass-panel">
+            <!-- Sidebar Navigation Tabs -->
+            <nav class="sidebar-tabs">
+                <button class="tab-btn active" onclick="switchTab('search-tab', this)">
+                    <i class="fa-solid fa-magnifying-glass"></i><br>Search
+                </button>
+                <button class="tab-btn" onclick="switchTab('saved-tab', this)">
+                    <i class="fa-solid fa-bookmark"></i><br>Saved
+                </button>
+                <button class="tab-btn" onclick="switchTab('route-tab', this)">
+                    <i class="fa-solid fa-route"></i><br>Routes
+                </button>
+                <button class="tab-btn" onclick="switchTab('tracking-tab', this)">
+                    <i class="fa-solid fa-tower-broadcast"></i><br>Tracking
+                </button>
+            </nav>
+
+            <!-- Search Content Panel -->
+            <div id="search-tab" class="tab-content active">
+                <div class="auth-form-group" style="margin-bottom: 0;">
+                    <label for="search-input">Search Places, Cities, Coords</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="search-input" class="glass-input" style="flex: 1; padding: 10px;" placeholder="Search...">
+                        <button id="search-submit" class="btn-primary" style="padding: 10px 14px;"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    </div>
+                </div>
+
+                <!-- Nominatim Results Dropdown -->
+                <div id="search-results" class="search-results-container" style="display: none;"></div>
+
+                <!-- Selected Location Detail Card -->
+                <div id="selected-marker-panel" class="glass-panel" style="display: none; padding: 12px; font-size: 0.85rem; border-color: rgba(99, 102, 241, 0.25);">
+                    <h4 id="selected-place-name" style="margin-bottom: 4px; color: var(--accent-secondary);">Selected Location</h4>
+                    <p id="selected-place-coords" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 12px;"></p>
+                    <div style="display: flex; gap: 8px;">
+                        <button id="save-selected-btn" class="btn-primary" style="padding: 6px 12px; font-size: 0.75rem; flex: 1;">
+                            <i class="fa-solid fa-bookmark"></i> Save Location
+                        </button>
+                        <button onclick="clearSelectedMarker()" class="btn-secondary" style="padding: 6px 12px; font-size: 0.75rem;">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Searches List -->
+                <div style="margin-top: 10px;">
+                    <h4 style="margin-bottom: 10px; font-size: 0.9rem; color: var(--text-muted); border-bottom: 1px solid var(--border-glass); padding-bottom: 6px;">
+                        Search History
+                    </h4>
+                    <div id="search-history-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto;">
+                        <p style="font-size:0.75rem; color:var(--text-muted);">No history logged.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bookmarked Content Panel -->
+            <div id="saved-tab" class="tab-content">
+                <h3 style="font-size: 1.1rem; color: var(--accent-secondary); margin-bottom: 4px;">My Bookmarks</h3>
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 12px;">Saved places and points of interest.</p>
+                <div id="saved-places-list" class="saved-places-list">
+                    <p style="text-align: center; font-size: 0.8rem; color: var(--text-muted); padding: 20px;">No saved places yet.</p>
+                </div>
+            </div>
+
+            <!-- Routing Content Panel -->
+            <div id="route-tab" class="tab-content">
+                <h3 style="font-size: 1.1rem; color: var(--accent-secondary); margin-bottom: 12px;">Route Planner</h3>
+                
+                <div class="auth-form-group">
+                    <label>Starting Point</label>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <input type="text" id="route-start" class="glass-input" style="flex: 1; padding: 10px; font-size: 0.8rem;" placeholder="Select on map..." readonly>
+                        <button onclick="enableMapPicker('start')" class="btn-secondary" id="picker-start-btn" style="padding: 10px;" title="Select on map">
+                            <i class="fa-solid fa-location-crosshairs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="auth-form-group" style="margin-bottom: 10px;">
+                    <label>Destination Point</label>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <input type="text" id="route-end" class="glass-input" style="flex: 1; padding: 10px; font-size: 0.8rem;" placeholder="Select on map..." readonly>
+                        <button onclick="enableMapPicker('end')" class="btn-secondary" id="picker-end-btn" style="padding: 10px;" title="Select on map">
+                            <i class="fa-solid fa-location-crosshairs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button id="calculate-route-btn" class="btn-primary" style="width: 100%; font-size: 0.9rem;">
+                    Calculate Route <i class="fa-solid fa-diamond-turn-right"></i>
+                </button>
+
+                <!-- Route Details Box -->
+                <div id="route-info-panel" class="route-info-box" style="display: none; margin-top: 10px;">
+                    <div class="route-info-row">
+                        <span class="route-info-label">Distance:</span>
+                        <span class="route-info-value" id="route-distance">-</span>
+                    </div>
+                    <div class="route-info-row">
+                        <span class="route-info-label">Estimated Time:</span>
+                        <span class="route-info-value" id="route-duration">-</span>
+                    </div>
+                    <div class="route-info-row" style="font-size: 0.75rem; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px; margin-top: 4px;">
+                        <span>Engine:</span>
+                        <span id="route-engine">-</span>
+                    </div>
+                    <button onclick="clearRoute()" class="btn-secondary" style="padding: 4px 8px; font-size: 0.75rem; margin-top: 6px; align-self: flex-end;">
+                        Clear Route
+                    </button>
+                </div>
+            </div>
+
+            <!-- Real-time Tracking Content Panel -->
+            <div id="tracking-tab" class="tab-content">
+                <h3 style="font-size: 1.1rem; color: var(--accent-secondary); margin-bottom: 4px;">Real-Time Tracking</h3>
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 12px;">Track your live coordinates and broadcast to others.</p>
+                
+                <div class="glass-panel" style="padding: 16px; display: flex; align-items: center; justify-content: space-between; background: rgba(99, 102, 241, 0.05); border-color: rgba(99, 102, 241, 0.25);">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 0.85rem; font-weight: 600;">Broadcast My Location</span>
+                        <span id="tracking-status" style="font-size: 0.75rem; color: var(--text-muted);">Offline (Idle)</span>
+                    </div>
+                    <div>
+                        <input type="checkbox" id="tracking-switch" style="width: 44px; height: 22px; cursor: pointer; accent-color: var(--accent-secondary);">
+                    </div>
+                </div>
+
+                <div style="margin-top: 12px;">
+                    <h4 style="margin-bottom: 10px; font-size: 0.9rem; color: var(--text-muted);">Active Online Trackers</h4>
+                    <div id="tracking-users-list" class="tracking-users-list">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Map Deck Container -->
+        <div id="map"></div>
+    </div>
+
+    <!-- Modal Form: Bookmark Name Definition -->
+    <div id="save-place-modal" class="modal-overlay">
+        <div class="modal-card glass-panel">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-title-text">Save Bookmark</h3>
+                <button onclick="closeSaveModal()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="auth-form-group">
+                <label for="bookmark-name">Bookmark Label Name</label>
+                <input type="text" id="bookmark-name" class="glass-input" placeholder="Home, Office..." required>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px;">
+                <button onclick="closeSaveModal()" class="btn-secondary" style="padding: 8px 16px; font-size: 0.85rem;">Cancel</button>
+                <button id="modal-submit-btn" class="btn-primary" style="padding: 8px 16px; font-size: 0.85rem;">Save Bookmark</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Toast Notifications Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Leaflet.js Map Library -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Base Auth/Toast Helper Scripts -->
+    <script>
+        function showPanel(panelId) {
+            document.getElementById('login-panel').style.display = panelId === 'login-panel' ? 'block' : 'none';
+            document.getElementById('register-panel').style.display = panelId === 'register-panel' ? 'block' : 'none';
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast glass-panel toast-${type}`;
+            
+            let icon = 'fa-info-circle';
+            if (type === 'success') icon = 'fa-check-circle';
+            if (type === 'danger') icon = 'fa-exclamation-triangle';
+            
+            toast.innerHTML = `<i class="fa ${icon}"></i> <span style="margin-left: 8px;">${message}</span>`;
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideInRight 0.3s reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+
+            if (tabId !== 'route-tab') {
+                if (window.disableAllMapPickers) window.disableAllMapPickers();
+            }
+        }
+    </script>
+
+    {% if not user %}
+    <!-- Client Guest Authorization Flow scripts -->
+    <script>
+        // Sign In Client Handler
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            try {
+                const response = await fetch('/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showToast("Access granted. Welcoming session...", "success");
+                    setTimeout(() => window.location.reload(), 1000);
+                } else {
+                    showToast(data.detail || "Authentication credentials incorrect.", "danger");
+                }
+            } catch (error) {
+                showToast("Connection to authentication server failed.", "danger");
+            }
+        });
+
+        // Sign Up Client Handler
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const full_name = document.getElementById('register-name').value;
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+
+            if (password.length < 6) {
+                showToast("Password must contain at least 6 characters.", "danger");
+                return;
+            }
+            
+            try {
+                const response = await fetch('/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ full_name, email, password })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showToast("Registration successful! Proceeding to log in.", "success");
+                    setTimeout(() => showPanel('login-panel'), 1200);
+                } else {
+                    showToast(data.detail || "Registration failed.", "danger");
+                }
+            } catch (error) {
+                showToast("Connection to authentication server failed.", "danger");
+            }
+        });
+    </script>
+    {% else %}
+    <!-- Client Map and WS execution scripts -->
+    <script src="/static/app.js"></script>
+    {% endif %}
+
+</body>
+</html>
